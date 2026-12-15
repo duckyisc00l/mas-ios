@@ -7,7 +7,8 @@
 init -1000 python:
     import os, time
 
-    ios_on = renpy.ios
+    # MAS_FAKE_IOS=1 runs the iPhone extras on a computer, for the Linux lab
+    ios_on = renpy.ios or os.environ.get("MAS_FAKE_IOS") == "1"
 
     def ios_docs():
         return os.path.join(os.path.expanduser("~"), "Documents")
