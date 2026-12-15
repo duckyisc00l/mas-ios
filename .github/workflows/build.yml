@@ -116,15 +116,13 @@ jobs:
       - name: DDLC + MAS + iPhone extras (runner only)
         run: |
           bash ci/fetch-game.sh work
-          cp ios/game/*.rpy work/proj/game/
-          python3 ci/ios_lines.py "work/mas-src/Monika After Story/game" work/proj/game/zz_ios_lines.rpy
+          python3 ci/ios_lines.py "work/mas-src/Monika After Story/game" ios_lines.rpy
           # Ship our scripts compiled only: MAS treats any .rpy in its game folder as a broken install
-          # (it nags and offers to delete them). Compile with the same Ren'Py on Linux, then drop the .rpy.
           V="${{ needs.find.outputs.version }}"
           curl -fsSL -o sdk.tar.bz2 "https://www.renpy.org/dl/$V/renpy-$V-sdk.tar.bz2" && tar xjf sdk.tar.bz2 && rm sdk.tar.bz2
-          (cd renpy-$V-sdk && SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 600 ./renpy.sh "$GITHUB_WORKSPACE/work/proj" compile) 2>&1 | tail -5
-          for f in ios/game/*.rpy zz_ios_lines.rpy; do b=$(basename "$f"); test -f "work/proj/game/${b}c" || { echo "::error::$b did not compile"; exit 1; }; rm -f "work/proj/game/$b"; done
-          rm -rf renpy-$V-sdk work/proj/game/cache
+          mv ios_lines.rpy zz_ios_lines.rpy
+          bash ci/compile_ours.sh "$PWD/renpy-$V-sdk" work/proj/game ios/game/*.rpy zz_ios_lines.rpy
+          rm -rf "renpy-$V-sdk"
           echo "left .rpy files in game/: $(ls work/proj/game/*.rpy 2>/dev/null | wc -l)"
           # The chat that delivers the IPA takes files up to 400 MB, and the full game is ~450 MB. Shrink only the
           # heaviest decorative files, keeping names (Ren'Py reads formats from the file, not the name):

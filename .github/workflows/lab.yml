@@ -32,8 +32,7 @@ jobs:
         env: { DDLC_KEY: "${{ secrets.DDLC_KEY }}" }
         run: |
           bash ci/fetch-game.sh work
-          cp ios/game/*.rpy work/proj/game/
-          python3 ci/ios_lines.py "work/mas-src/Monika After Story/game" work/proj/game/zz_ios_lines.rpy
+          python3 ci/ios_lines.py "work/mas-src/Monika After Story/game" zz_ios_lines.rpy
       - name: Ren'Py SDK (newest 7.x = Python 2)
         run: |
           V="${{ inputs.renpy }}"
@@ -46,8 +45,9 @@ jobs:
         run: |
           mkdir -p res/shots
           if [ "${{ inputs.compiled }}" = 1 ]; then
-            (cd "$SDK" && SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 600 ./renpy.sh "$GITHUB_WORKSPACE/work/proj" compile) 2>&1 | tail -3
-            for f in ios/game/*.rpy; do rm -f "work/proj/game/$(basename "$f")"; done; rm -f work/proj/game/zz_ios_lines.rpy
+            bash ci/compile_ours.sh "$SDK" work/proj/game ios/game/*.rpy zz_ios_lines.rpy
+          else
+            cp ios/game/*.rpy zz_ios_lines.rpy work/proj/game/
           fi
           export MAS_FAKE_IOS="${{ inputs.fake_ios }}"
           Xvfb :9 -screen 0 1280x720x24 > /dev/null 2>&1 & sleep 2; export DISPLAY=:9 SDL_AUDIODRIVER=dummy
