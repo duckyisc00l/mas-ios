@@ -62,7 +62,8 @@ jobs:
       - name: Link the Python library renios actually ships
         run: |
           have=$(ls xcode/prebuilt/release/ | grep -oE 'libpython[0-9.]+\.a' | head -1 | sed -E 's/^lib(.*)\.a$/\1/')
-          for f in $(grep -rlE --include='*.pbxproj' --include='*.xcconfig' 'python[0-9]\.[0-9]+' xcode | grep -v '/base/'); do
+          echo "renios ships: $have"; ls xcode
+          grep -rlE --include='*.pbxproj' --include='*.xcconfig' 'python[0-9]\.[0-9]+' xcode | grep -v '/base/' | while IFS= read -r f; do
             grep -oE 'python[0-9]\.[0-9]+' "$f" | sort -u | grep -vx "$have" | while read want; do sed -i '' "s/$want/$have/g" "$f"; done
           done
       - name: Phone shell
