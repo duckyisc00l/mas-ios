@@ -33,9 +33,9 @@ jobs:
         run: |
           V="${{ inputs.renpy }}"
           [ -n "$V" ] || V=$(curl -sSL https://www.renpy.org/dl/ | grep -oE 'href="7\.[0-9]+\.[0-9]+/"' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1)
-          echo "version=$V" >> "$GITHUB_OUTPUT"; echo "key=renpy-$V" >> "$GITHUB_OUTPUT"
-          ci/fast/shells.sh has "renpy-$V.zip" && echo have=true >> "$GITHUB_OUTPUT" || echo have=false >> "$GITHUB_OUTPUT"
-          ci/fast/shells.sh has "renpy-$V-sim.zip" && echo have_sim=true >> "$GITHUB_OUTPUT" || echo have_sim=false >> "$GITHUB_OUTPUT"
+          echo "version=$V" >> "$GITHUB_OUTPUT"; echo "key=renpy-$V-lock1" >> "$GITHUB_OUTPUT"   # -lock1: shell with the landscape lock
+          ci/fast/shells.sh has "renpy-$V-lock1.zip" && echo have=true >> "$GITHUB_OUTPUT" || echo have=false >> "$GITHUB_OUTPUT"
+          ci/fast/shells.sh has "renpy-$V-lock1-sim.zip" && echo have_sim=true >> "$GITHUB_OUTPUT" || echo have_sim=false >> "$GITHUB_OUTPUT"
           echo "Ren'Py $V"
   shell:
     needs: find
@@ -61,6 +61,13 @@ jobs:
           printf 'define config.name = "Monika After Story"\ndefine config.version = "1.0"\ndefine build.name = "MAS"\ndefine config.save_directory = "MAS-shell"\n' > blank/game/options.rpy
           cd "$SDK" && ./renpy.sh launcher ios_create "$GITHUB_WORKSPACE/blank" "$GITHUB_WORKSPACE/xcode" 2>&1 | tail -15
           test -d "$GITHUB_WORKSPACE/xcode"
+      - name: Landscape lock (compiled into the app)
+        run: |
+          pbx=$(ls -d xcode/*.xcodeproj | head -1)/project.pbxproj
+          m=$(grep -oE '[A-Za-z0-9_]+\.m in Sources' "$pbx" | head -1 | cut -d' ' -f1)
+          path=$(find xcode -name "$m" -not -path '*/base/*' | head -1)
+          echo "adding the landscape lock to $path"; [ -n "$path" ]
+          cat ios/MASLandscapeLock.m >> "$path"
       - name: Link the Python library renios actually ships
         run: |
           have=$(ls xcode/prebuilt/release/ | grep -oE 'libpython[0-9.]+\.a' | head -1 | sed -E 's/^lib(.*)\.a$/\1/')
