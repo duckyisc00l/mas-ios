@@ -27,7 +27,7 @@ jobs:
       - uses: actions/cache@v4
         with: { path: ddlc-cache, key: ddlc-zip-v1 }
       - name: Get DDLC + MAS (on the runner only)
-        env: { DDLC_CACHE: "${{ github.workspace }}/ddlc-cache" }
+        env: { DDLC_CACHE: "${{ github.workspace }}/ddlc-cache", DATA_TOKEN: "${{ secrets.DATA_TOKEN }}" }
         run: bash ci/fetch-game.sh work
       - name: Ren'Py SDK (newest 7.x = Python 2)
         run: |

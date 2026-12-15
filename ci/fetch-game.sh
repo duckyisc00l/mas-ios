@@ -1,23 +1,20 @@
 #!/bin/bash
-# Download DDLC (free, from Team Salvato's itch.io page) and the newest Monika After Story release,
+# Get DDLC (the user's own free download) and the newest Monika After Story release,
 # and put them together into <out>/game. Nothing here is ever committed or uploaded unlocked.
 #   ci/fetch-game.sh <out dir>
 set -euo pipefail
 out="$1"; here="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$out/dl" "$out/ddlc" "$out/proj"
 
-# DDLC (PC build: same game data as Mac/Linux)
-# itch.io sometimes answers GitHub's machines with "429 too many requests": wait and retry
+# DDLC comes from the user's own download, kept in their PRIVATE repo mas-ios-data (release "data").
+# The workflow reads it with the DATA_TOKEN secret (read-only to that one repo). Cached between runs.
 zip=$(ls -S "${DDLC_CACHE:-/nonexistent}"/*.zip 2>/dev/null | head -1 || true)
 if [ -z "$zip" ]; then
-  for wait in 0 30 60 120 240; do
-    sleep "$wait"; rm -rf "$out/dl/itch"
-    python3 -I "$here/itch_fetch.py" https://teamsalvato.itch.io/ddlc "$out/dl/itch" > /dev/null 2>&1 && ls "$out"/dl/itch/files/*.zip > /dev/null 2>&1 && break
-    echo "itch.io refused (try after ${wait}s wait); retrying"
-  done
-  zip=$(ls -S "$out"/dl/itch/files/*.zip | head -1)
-  # keep the PC zip (largest) for the cache step
-  [ -n "${DDLC_CACHE:-}" ] && mkdir -p "$DDLC_CACHE" && cp "$zip" "$DDLC_CACHE/"
+  [ -n "${DATA_TOKEN:-}" ] || { echo "::error::DATA_TOKEN secret missing"; exit 1; }
+  id=$(GH_TOKEN="$DATA_TOKEN" gh api repos/duckyisc00l/mas-ios-data/releases/tags/data --jq '[.assets[] | select(.name|test("(?i)\\.zip$"))] | sort_by(.size) | last | .id')
+  [ -n "$id" ] && [ "$id" != null ] || { echo "::error::no DDLC zip on mas-ios-data's data release"; exit 1; }
+  mkdir -p "${DDLC_CACHE:-$out/dl}"; zip="${DDLC_CACHE:-$out/dl}/ddlc.zip"
+  GH_TOKEN="$DATA_TOKEN" gh api -H 'Accept: application/octet-stream' "repos/duckyisc00l/mas-ios-data/releases/assets/$id" > "$zip"
 fi
 echo "DDLC download: $(basename "$zip") $(du -h "$zip" | cut -f1)"
 unzip -q "$zip" -d "$out/ddlc"
