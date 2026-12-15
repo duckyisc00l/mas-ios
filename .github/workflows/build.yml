@@ -50,12 +50,15 @@ jobs:
           curl -fsSL -o sdk.tar.bz2 "https://www.renpy.org/dl/$V/renpy-$V-sdk.tar.bz2" && tar xjf sdk.tar.bz2
           SDK=$(ls -d renpy-*-sdk | head -1)
           curl -fsSL -o renios.zip "https://www.renpy.org/dl/$V/renpy-$V-renios.zip" && unzip -q renios.zip -d "$SDK"
+          # Ren'Py 7.4's launcher builds its iOS project through rapt's interface module
+          curl -fsSL -o rapt.zip "https://www.renpy.org/dl/$V/renpy-$V-rapt.zip" && unzip -q rapt.zip -d "$SDK" || echo "no rapt zip"
           echo "SDK=$PWD/$SDK" >> $GITHUB_ENV
       - name: Blank project -> Xcode project (landscape, like the PC game)
         run: |
           mkdir -p blank/game && printf 'label start:\n    return\n' > blank/game/script.rpy
           printf 'define config.name = "Monika After Story"\ndefine config.version = "1.0"\ndefine build.name = "MAS"\ndefine config.save_directory = "MAS-shell"\n' > blank/game/options.rpy
-          cd "$SDK" && ./renpy.sh launcher ios_create "$GITHUB_WORKSPACE/blank" "$GITHUB_WORKSPACE/xcode" 2>&1 | tail -10
+          cd "$SDK" && ./renpy.sh launcher ios_create "$GITHUB_WORKSPACE/blank" "$GITHUB_WORKSPACE/xcode" 2>&1 | tail -15
+          test -d "$GITHUB_WORKSPACE/xcode"
       - name: Link the Python library renios actually ships
         run: |
           have=$(ls xcode/prebuilt/release/ | grep -oE 'libpython[0-9.]+\.a' | head -1 | sed -E 's/^lib(.*)\.a$/\1/')
