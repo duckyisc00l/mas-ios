@@ -69,7 +69,7 @@ jobs:
       - name: Phone shell
         if: needs.find.outputs.have != 'true'
         run: |
-          cd xcode; P=$(ls -d *.xcodeproj | head -1); S=$(xcodebuild -list -project "$P" | awk '/Schemes:/{getline; print; exit}' | xargs)
+          cd xcode; P=$(ls -d *.xcodeproj | head -1); S=$(xcodebuild -list -project "$P" | awk '/Schemes:/{getline; sub(/^[ \t]+/, ""); print; exit}')
           set -o pipefail
           xcodebuild -project "$P" -scheme "$S" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=YES DEBUG_INFORMATION_FORMAT=dwarf COMPILER_INDEX_STORE_ENABLE=NO \
@@ -83,7 +83,7 @@ jobs:
         run: |
           rm -rf xcode/prebuilt/release-phone; mv xcode/prebuilt/release xcode/prebuilt/release-phone && cp -R xcode/prebuilt/debug xcode/prebuilt/release
           archs=$(lipo -archs xcode/prebuilt/debug/libSDL2.a); echo "Simulator libraries: $archs"
-          cd xcode; P=$(ls -d *.xcodeproj | head -1); S=$(xcodebuild -list -project "$P" | awk '/Schemes:/{getline; print; exit}' | xargs)
+          cd xcode; P=$(ls -d *.xcodeproj | head -1); S=$(xcodebuild -list -project "$P" | awk '/Schemes:/{getline; sub(/^[ \t]+/, ""); print; exit}')
           set -o pipefail
           xcodebuild -project "$P" -scheme "$S" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild \
             ARCHS="$archs" ONLY_ACTIVE_ARCH=NO EXCLUDED_ARCHS="" DEBUG_INFORMATION_FORMAT=dwarf COMPILER_INDEX_STORE_ENABLE=NO \

@@ -51,7 +51,8 @@ jobs:
             # Ren'Py's "Performance Warning" (software rendering): "Continue, don't show this warning again"
             [ "$t" -gt 6 ] && [ "$t" -lt 30 ] && timeout 4 xdotool mousemove 300 232 click 1 2>/dev/null || true
             # "Just Monika" on the main menu (240,400) from 60 s; "I agree." / "Okay." buttons sit at y=288; dialogue advances anywhere: alternate
-            if [ "$t" -ge 60 ] && [ "$t" -lt 70 ]; then timeout 4 xdotool mousemove 240 400 click 1 2>/dev/null || true
+            if [ "$t" -ge 72 ] && [ "$t" -lt 75 ]; then timeout 4 xdotool type --delay 80 "Jordan" 2>/dev/null; timeout 4 xdotool key Return 2>/dev/null || true
+            elif [ "$t" -ge 60 ] && [ "$t" -lt 70 ]; then timeout 4 xdotool mousemove 240 400 click 1 2>/dev/null || true
             elif [ "$t" -ge 30 ]; then if [ $(( (t/3) % 2 )) = 0 ]; then timeout 4 xdotool mousemove 640 288 click 1 2>/dev/null || true; else timeout 4 xdotool mousemove 640 600 click 1 2>/dev/null || true; fi; fi
             sleep 3
           done
