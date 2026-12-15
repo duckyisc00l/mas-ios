@@ -7,8 +7,18 @@ out="$1"; here="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$out/dl" "$out/ddlc" "$out/proj"
 
 # DDLC (PC build: same game data as Mac/Linux)
-python3 -I "$here/itch_fetch.py" https://teamsalvato.itch.io/ddlc "$out/dl/itch" > /dev/null
-zip=$(ls -S "$out"/dl/itch/files/*.zip | head -1)
+# itch.io sometimes answers GitHub's machines with "429 too many requests": wait and retry
+zip=$(ls -S "${DDLC_CACHE:-/nonexistent}"/*.zip 2>/dev/null | head -1 || true)
+if [ -z "$zip" ]; then
+  for wait in 0 30 60 120 240; do
+    sleep "$wait"; rm -rf "$out/dl/itch"
+    python3 -I "$here/itch_fetch.py" https://teamsalvato.itch.io/ddlc "$out/dl/itch" > /dev/null 2>&1 && ls "$out"/dl/itch/files/*.zip > /dev/null 2>&1 && break
+    echo "itch.io refused (try after ${wait}s wait); retrying"
+  done
+  zip=$(ls -S "$out"/dl/itch/files/*.zip | head -1)
+  # keep the PC zip (largest) for the cache step
+  [ -n "${DDLC_CACHE:-}" ] && mkdir -p "$DDLC_CACHE" && cp "$zip" "$DDLC_CACHE/"
+fi
 echo "DDLC download: $(basename "$zip") $(du -h "$zip" | cut -f1)"
 unzip -q "$zip" -d "$out/ddlc"
 g=$(dirname "$(find "$out/ddlc" -name 'scripts.rpa' | head -1)")
