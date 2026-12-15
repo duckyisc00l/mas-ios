@@ -27,6 +27,10 @@ init -2000 python:
 
     _compat_orient_state = {"last": 0.0, "tries": 0}
 
+    def _v(x):
+        # pyobjus gives some Objective-C properties as methods: call them to get the value
+        return x() if type(x).__name__ == "ObjcMethod" else x
+
     def _compat_fix_orientation():
         import pygame_sdl2 as _pg
         w, h = _pg.display.get_size()
@@ -37,23 +41,26 @@ init -2000 python:
             from pyobjus import autoclass
             from pyobjus.objc_py_types import NSRect, NSPoint, NSSize
             app = autoclass("UIApplication").sharedApplication()
-            wins = app.windows
+            wins = _v(app.windows)
             n = wins.count()
             done = 0
             for i in range(n):
                 win = wins.objectAtIndex_(i)
-                f = win.frame
+                f = _v(win.frame)
                 fw, fh = f.size.width, f.size.height
                 if fw < fh:
                     r = NSRect(NSPoint(0, 0), NSSize(fh, fw))
                     win.setFrame_(r)
-                    vc = win.rootViewController
+                    vc = _v(win.rootViewController)
                     if vc is not None:
-                        vc.view.setFrame_(r)
-                        vc.view.setNeedsLayout()
-                        vc.view.layoutIfNeeded()
+                        view = _v(vc.view)
+                        view.setFrame_(r)
+                        view.setNeedsLayout()
+                        view.layoutIfNeeded()
                     done += 1
             _compat_orient_log("SDL window %dx%d (upright); swapped %d of %d UIWindow frames" % (w, h, done, n))
+            if done:
+                _compat_orient_state["swapped"] = True
         except Exception as e:
             _compat_orient_log("fix failed: %r" % (e,))
 
