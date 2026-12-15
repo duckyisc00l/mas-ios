@@ -1,94 +1,102 @@
 # axe: v1.6.0
-# MAS is 1280x720 landscape, drawn turned on the portrait screen: screen x% = game y/720, screen y% = 1 - game x/1280
+# MAS is 1280x720 landscape, drawn turned on the portrait screen (game top at the screen right):
+#   screen x% = 1 - game y/720, screen y% = game x/1280
 tap 50% 50%
 wait 3
 tap 50% 50%
-wait 15
+wait 10
 shot 0-start
-tap 40% 50%
+# "I agree." / "Okay." (game 640,288), then dialogue (game 640,600)
+tap 60% 50%
 wait 2
-tap 83% 50%
+tap 17% 50%
 wait 2
-tap 40% 50%
+# "I agree." / "Okay." (game 640,288), then dialogue (game 640,600)
+tap 60% 50%
 wait 2
-tap 83% 50%
+tap 17% 50%
 wait 2
-tap 40% 50%
+# "I agree." / "Okay." (game 640,288), then dialogue (game 640,600)
+tap 60% 50%
 wait 2
-tap 83% 50%
+tap 17% 50%
 wait 2
-tap 40% 50%
+# "I agree." / "Okay." (game 640,288), then dialogue (game 640,600)
+tap 60% 50%
 wait 2
-tap 83% 50%
+tap 17% 50%
 wait 2
-tap 40% 50%
+# "I agree." / "Okay." (game 640,288), then dialogue (game 640,600)
+tap 60% 50%
 wait 2
-tap 83% 50%
+tap 17% 50%
 wait 2
-tap 40% 50%
+# "I agree." / "Okay." (game 640,288), then dialogue (game 640,600)
+tap 60% 50%
 wait 2
-tap 83% 50%
+tap 17% 50%
 wait 2
-tap 40% 50%
+# "I agree." / "Okay." (game 640,288), then dialogue (game 640,600)
+tap 60% 50%
 wait 2
-tap 83% 50%
+tap 17% 50%
 wait 2
-tap 40% 50%
+# "I agree." / "Okay." (game 640,288), then dialogue (game 640,600)
+tap 60% 50%
 wait 2
-tap 83% 50%
+tap 17% 50%
 wait 2
 shot 1-after-disclaimers
 wait 8
 shot 2-menu
-tap 56% 81%
-wait 3
-tap 56% 81%
-wait 5
+# "Just Monika" (game 240,400)
+tap 44% 19%
+wait 4
 shot 3-name
 type Jordan
 wait 1
 key return
 wait 8
 shot 4-room
-tap 83% 50%
+tap 17% 50%
 wait 3
-tap 83% 50%
+tap 17% 50%
 wait 3
-tap 83% 50%
+tap 17% 50%
 wait 3
-tap 83% 50%
+tap 17% 50%
 wait 3
-tap 83% 50%
+tap 17% 50%
 wait 3
-tap 83% 50%
+tap 17% 50%
 wait 3
-tap 83% 50%
+tap 17% 50%
 wait 3
-tap 83% 50%
+tap 17% 50%
 wait 3
-tap 83% 50%
+tap 17% 50%
 wait 3
-tap 83% 50%
+tap 17% 50%
 wait 3
 shot 5-intro
-tap 83% 50%
+tap 17% 50%
 wait 3
-tap 83% 50%
+tap 17% 50%
 wait 3
-tap 83% 50%
+tap 17% 50%
 wait 3
-tap 83% 50%
+tap 17% 50%
 wait 3
-tap 83% 50%
+tap 17% 50%
 wait 3
-tap 83% 50%
+tap 17% 50%
 wait 3
-tap 83% 50%
+tap 17% 50%
 wait 3
-tap 83% 50%
+tap 17% 50%
 wait 3
-tap 83% 50%
+tap 17% 50%
 wait 3
-tap 83% 50%
+tap 17% 50%
 wait 3
 shot 6-later
