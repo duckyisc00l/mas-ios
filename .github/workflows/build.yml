@@ -135,7 +135,7 @@ jobs:
           ci/fast/shells.sh get "$KEY.zip" shell
           ICON=(); python3 ci/rpa_get.py work/proj/game/images.rpa gui/window_icon.png icon.png > /dev/null 2>&1 && ICON=(--icon icon.png) || echo "no DDLC icon found"
           COMMON=(--name "Monika After Story" --bundle-id com.duckyisc00l.monikaafterstory --version "$(cat work/mas-version.txt | tr -d v)"
-                  --rmtree base/game --put work/proj/game=base/game --put work/proj/characters=base/characters
+                  --rmtree base/game --put work/proj/game=base/game --put work/proj/characters=base/characters --put ios/environment.txt=base/environment.txt
                   --set UIFileSharingEnabled=true --set LSSupportsOpeningDocumentsInPlace=true
                   --set CFBundleVersion='"${{ inputs.build }}"' "${ICON[@]}")
           python3 ci/fast/pack.py --shell "shell/$KEY.zip" --out MAS.ipa "${COMMON[@]}" | tail -3

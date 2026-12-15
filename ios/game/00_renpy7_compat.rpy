@@ -7,3 +7,34 @@ init -2000 python:
     for _compat_name, _compat_d in list(renpy.python.store_dicts.items()):
         if "store" not in _compat_d:
             _compat_d["store"] = _compat_sys.modules["store"]
+
+init -2000 python:
+    # If the game ever got an upright window anyway (seen on an iPhone on iOS 26: the game drawn small in a
+    # corner), ask iOS to re-check which way the app may face; SDL then resizes and Ren'Py redraws to fit.
+    def _compat_fix_orientation():
+        try:
+            import pygame_sdl2 as _pg
+            w, h = _pg.display.get_size()
+            if w >= h:
+                return
+            from pyobjus import autoclass
+            app = autoclass("UIApplication").sharedApplication()
+            for win in app.windows.allObjects() if hasattr(app.windows, "allObjects") else []:
+                vc = win.rootViewController
+                if vc is not None and hasattr(vc, "setNeedsUpdateOfSupportedInterfaceOrientations"):
+                    vc.setNeedsUpdateOfSupportedInterfaceOrientations()
+            autoclass("UIViewController").attemptRotationToDeviceOrientation()
+        except Exception as e:
+            renpy.log("orientation fix: %r" % (e,))
+
+    _compat_orient_last = [0.0]
+    def _compat_orient_tick():
+        import time
+        if time.time() - _compat_orient_last[0] > 2.0:
+            _compat_orient_last[0] = time.time()
+            _compat_fix_orientation()
+
+    if renpy.ios:
+        import os
+        os.environ.setdefault("SDL_IOS_ORIENTATIONS", "LandscapeLeft LandscapeRight")
+        config.periodic_callbacks.append(_compat_orient_tick)

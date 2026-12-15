@@ -1,0 +1,3 @@
+# Read by Ren'Py at startup (before any window exists) and put into the environment.
+# Tells SDL this game is landscape only, so iOS never hands it an upright (portrait) window.
+SDL_IOS_ORIENTATIONS = "LandscapeLeft LandscapeRight"
