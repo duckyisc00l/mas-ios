@@ -30,4 +30,9 @@ mkdir -p "$out/mas" && unzip -q "$out/dl/$asset" -d "$out/mas"
 mg=$(dirname "$(find "$out/mas" -maxdepth 3 -type d -name game | head -1)")
 cp -R "$mg"/. "$out/proj/"
 echo "$tag" > "$out/mas-version.txt"
+# MAS's own .rpy sources for the same release (only read here, to build Monika's iPhone lines; never shipped)
+mkdir -p "$out/mas-src"
+gh api "repos/Monika-After-Story/MonikaModDev/tarball/$tag" > "$out/dl/mas-src.tgz"
+tar xzf "$out/dl/mas-src.tgz" -C "$out/mas-src" --strip-components=1 --wildcards '*/Monika After Story/game/*.rpy'
+echo "MAS sources: $(ls "$out/mas-src/Monika After Story/game" | wc -l) files"
 echo "game files: $(find "$out/proj/game" -type f | wc -l), $(du -sh "$out/proj/game" | cut -f1)"

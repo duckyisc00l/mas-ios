@@ -240,3 +240,27 @@ init 999 python:
     if ios_on:
         store.mas_windowutils._tryShowNotif = _ios_notify
         store.mas_windowutils._tryShowNotification_OSX = _ios_notify
+
+# --- permissions ----------------------------------------------------------------------------------------------
+# On iPhone, turn on everything MAS can use here, once, on the first start: notifications (MAS's "window detect"
+# can't exist on iOS, since apps can't see other apps), and ask iOS for permission to show them.
+default persistent._ios_permissions_done = False
+
+init 1000 python:
+    def _ios_ask_permissions():
+        try:
+            from pyobjus import autoclass
+            try:
+                from pyobjus.dylib_manager import load_framework
+                load_framework("/System/Library/Frameworks/UserNotifications.framework")
+            except Exception:
+                pass
+            autoclass("UNUserNotificationCenter").currentNotificationCenter().requestAuthorizationWithOptions_completionHandler_(1 | 2 | 4, None)
+        except Exception as e:
+            renpy.log("ios_extras permissions: %r" % (e,))
+
+    if ios_on:
+        if not persistent._ios_permissions_done:
+            persistent._ios_permissions_done = True
+            persistent._mas_enable_notifications = True
+        _ios_ask_permissions()
