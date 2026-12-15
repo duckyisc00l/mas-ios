@@ -10,6 +10,8 @@ on:
       build: { description: "build number", default: "1" }
       sim: { description: "run it in the iPhone Simulator", type: boolean, default: true }
       sim_steps: { description: "steps file", default: "ci/steps.txt" }
+      sim_mac: { description: "Simulator Mac: macos-26 = newest iOS (like the user's phone); macos-15-intel = iOS 18", default: "macos-26" }
+      sim_device: { description: "Simulator iPhone", default: "iPhone 17 Pro" }
 permissions:
   contents: write
 concurrency:
@@ -160,10 +162,11 @@ jobs:
   sim:
     needs: pack
     if: always() && inputs.sim && needs.pack.result == 'success'
-    runs-on: macos-15-intel
+    runs-on: ${{ inputs.sim_mac }}
     timeout-minutes: 60
     env:
       SIM_AXE_VERSION: v1.6.0
+      SIM_DEVICE: ${{ inputs.sim_device }}
       DDLC_KEY: ${{ secrets.DDLC_KEY }}
     steps:
       - uses: actions/checkout@v4
