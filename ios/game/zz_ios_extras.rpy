@@ -210,3 +210,33 @@ init 999 python:
 
     if ios_on:
         config.periodic_callbacks.append(_ios_tick)
+
+# --- notifications ------------------------------------------------------------------------------------------
+# MAS sees "Darwin" on iPhone and sends notifications the macOS way (os.system + osascript), which iOS doesn't
+# have: the game stopped with "AttributeError: 'module' object has no attribute 'system'". Use iOS notifications
+# instead (shown when the game is in the background), and never stop the game if they aren't available.
+init 999 python:
+    def _ios_notify(title, body):
+        try:
+            from pyobjus import autoclass, objc_str
+            try:
+                from pyobjus.dylib_manager import load_framework
+                load_framework("/System/Library/Frameworks/UserNotifications.framework")
+            except Exception:
+                pass
+            center = autoclass("UNUserNotificationCenter").currentNotificationCenter()
+            center.requestAuthorizationWithOptions_completionHandler_(1 | 2 | 4, None)   # badge, sound, alert
+            content = autoclass("UNMutableNotificationContent").alloc().init()
+            content.setTitle_(objc_str(title))
+            content.setBody_(objc_str(body))
+            req = autoclass("UNNotificationRequest").requestWithIdentifier_content_trigger_(
+                objc_str("mas-%d" % int(time.time() * 1000)), content, None)
+            center.addNotificationRequest_withCompletionHandler_(req, None)
+            return True
+        except Exception as e:
+            renpy.log("ios_extras notify: %r" % (e,))
+            return False
+
+    if ios_on:
+        store.mas_windowutils._tryShowNotif = _ios_notify
+        store.mas_windowutils._tryShowNotification_OSX = _ios_notify
