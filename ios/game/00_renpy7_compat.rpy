@@ -34,9 +34,10 @@ init -2000 python:
     def _compat_fix_orientation():
         import pygame_sdl2 as _pg
         w, h = _pg.display.get_size()
-        if w >= h or _compat_orient_state["tries"] >= 20:
+        if w >= h:
             return
         _compat_orient_state["tries"] += 1
+        quiet = _compat_orient_state["tries"] > 40   # keep fixing, but stop filling the log
         try:
             from pyobjus import autoclass
             from pyobjus.objc_py_types import NSRect, NSPoint, NSSize
@@ -46,6 +47,17 @@ init -2000 python:
             done = 0
             for i in range(n):
                 win = wins.objectAtIndex_(i)
+                # 1) ask iOS (16+) to turn the app's scene back to landscape (LiveContainer's own scene
+                #    allows upright, so iOS may turn it upright, e.g. on the main menu)
+                try:
+                    scene = _v(win.windowScene)
+                    if scene is not None:
+                        prefs = autoclass("UIWindowSceneGeometryPreferencesIOS").alloc().initWithInterfaceOrientations_(8 | 16)
+                        scene.requestGeometryUpdateWithPreferences_errorHandler_(prefs, None)
+                except Exception as e:
+                    if not quiet:
+                        _compat_orient_log("geometry request failed: %r" % (e,))
+                # 2) if the window is still upright-sized, swap its width and height
                 f = _v(win.frame)
                 fw, fh = f.size.width, f.size.height
                 if fw < fh:
@@ -58,15 +70,17 @@ init -2000 python:
                         view.setNeedsLayout()
                         view.layoutIfNeeded()
                     done += 1
-            _compat_orient_log("SDL window %dx%d (upright); swapped %d of %d UIWindow frames" % (w, h, done, n))
+            if not quiet:
+                _compat_orient_log("SDL window %dx%d (upright); asked iOS for landscape, swapped %d of %d UIWindow frames" % (w, h, done, n))
             if done:
                 _compat_orient_state["swapped"] = True
         except Exception as e:
-            _compat_orient_log("fix failed: %r" % (e,))
+            if not quiet:
+                _compat_orient_log("fix failed: %r" % (e,))
 
     def _compat_orient_tick():
         import time
-        if time.time() - _compat_orient_state["last"] > 1.0:
+        if time.time() - _compat_orient_state["last"] > 0.5:
             _compat_orient_state["last"] = time.time()
             try:
                 _compat_fix_orientation()
