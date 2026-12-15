@@ -91,3 +91,10 @@ init -2000 python:
         import os
         os.environ.setdefault("SDL_IOS_ORIENTATIONS", "LandscapeLeft LandscapeRight")
         config.periodic_callbacks.append(_compat_orient_tick)
+
+init -1999 python:
+    # On a phone, Ren'Py picks the "small"/"touch"/"mobile" screen variants. DDLC and MAS only design their
+    # screens for PC (the phone variants come from Ren'Py's template and put the dialogue above the text box,
+    # shrink the main menu, and so on). Use the PC layout, exactly as on a computer.
+    if renpy.ios:
+        config.variants = [ "large", "pc", None ]
