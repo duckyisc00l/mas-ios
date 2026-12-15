@@ -9,30 +9,62 @@ init -2000 python:
             _compat_d["store"] = _compat_sys.modules["store"]
 
 init -2000 python:
-    # If the game ever got an upright window anyway (seen on an iPhone on iOS 26: the game drawn small in a
-    # corner), ask iOS to re-check which way the app may face; SDL then resizes and Ren'Py redraws to fit.
-    def _compat_fix_orientation():
+    # LiveContainer on iOS 26: when the game is opened with the phone held upright, SDL's window is made
+    # upright-sized (e.g. 402x874 points) and keeps that size after iOS turns the app sideways, so the game is
+    # drawn small in a corner. Fix: when SDL's window is taller than wide, swap the UIWindow's width and height.
+    # UIKit then lays the view out again, SDL sends a resize, and Ren'Py redraws full screen.
+    # Every attempt is logged to Files > Monika After Story > Monika > orientation-log.txt.
+    def _compat_orient_log(msg):
         try:
-            import pygame_sdl2 as _pg
-            w, h = _pg.display.get_size()
-            if w >= h:
-                return
-            from pyobjus import autoclass
-            app = autoclass("UIApplication").sharedApplication()
-            for win in app.windows.allObjects() if hasattr(app.windows, "allObjects") else []:
-                vc = win.rootViewController
-                if vc is not None and hasattr(vc, "setNeedsUpdateOfSupportedInterfaceOrientations"):
-                    vc.setNeedsUpdateOfSupportedInterfaceOrientations()
-            autoclass("UIViewController").attemptRotationToDeviceOrientation()
-        except Exception as e:
-            renpy.log("orientation fix: %r" % (e,))
+            import os, io, time
+            d = os.path.join(os.path.expanduser("~"), "Documents", "Monika")
+            if not os.path.isdir(d):
+                os.makedirs(d)
+            with io.open(os.path.join(d, "orientation-log.txt"), "a", encoding="utf-8") as f:
+                f.write(u"%s %s\n" % (time.strftime("%H:%M:%S"), msg))
+        except Exception:
+            pass
 
-    _compat_orient_last = [0.0]
+    _compat_orient_state = {"last": 0.0, "tries": 0}
+
+    def _compat_fix_orientation():
+        import pygame_sdl2 as _pg
+        w, h = _pg.display.get_size()
+        if w >= h or _compat_orient_state["tries"] >= 20:
+            return
+        _compat_orient_state["tries"] += 1
+        try:
+            from pyobjus import autoclass
+            from pyobjus.objc_py_types import NSRect, NSPoint, NSSize
+            app = autoclass("UIApplication").sharedApplication()
+            wins = app.windows
+            n = wins.count()
+            done = 0
+            for i in range(n):
+                win = wins.objectAtIndex_(i)
+                f = win.frame
+                fw, fh = f.size.width, f.size.height
+                if fw < fh:
+                    r = NSRect(NSPoint(0, 0), NSSize(fh, fw))
+                    win.setFrame_(r)
+                    vc = win.rootViewController
+                    if vc is not None:
+                        vc.view.setFrame_(r)
+                        vc.view.setNeedsLayout()
+                        vc.view.layoutIfNeeded()
+                    done += 1
+            _compat_orient_log("SDL window %dx%d (upright); swapped %d of %d UIWindow frames" % (w, h, done, n))
+        except Exception as e:
+            _compat_orient_log("fix failed: %r" % (e,))
+
     def _compat_orient_tick():
         import time
-        if time.time() - _compat_orient_last[0] > 2.0:
-            _compat_orient_last[0] = time.time()
-            _compat_fix_orientation()
+        if time.time() - _compat_orient_state["last"] > 1.0:
+            _compat_orient_state["last"] = time.time()
+            try:
+                _compat_fix_orientation()
+            except Exception as e:
+                _compat_orient_log("tick failed: %r" % (e,))
 
     if renpy.ios:
         import os
