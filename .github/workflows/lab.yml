@@ -1,0 +1,63 @@
+name: lab
+# Runs DDLC + Monika After Story on the newest Ren'Py 7 (the version the iPhone build uses) on Linux,
+# clicks through and takes screenshots. Results are LOCKED (ci/lock.sh) before they're pushed to branch r-lab,
+# because this repo is public. Nothing readable from the game leaves the runner.
+on:
+  workflow_dispatch:
+    inputs:
+      renpy: { description: "Ren'Py version (blank = newest 7.x)", default: "" }
+      seconds: { description: "how long to run", default: "180" }
+permissions:
+  contents: write
+concurrency:
+  group: lab
+  cancel-in-progress: false
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo rm -f /var/lib/man-db/auto-update
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool imagemagick > /dev/null
+      - name: Get DDLC + MAS (on the runner only)
+        run: bash ci/fetch-game.sh work
+      - name: Ren'Py SDK (newest 7.x = Python 2)
+        run: |
+          V="${{ inputs.renpy }}"
+          [ -n "$V" ] || V=$(curl -sSL https://www.renpy.org/dl/ | grep -oE 'href="7\.[0-9]+\.[0-9]+/"' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1)
+          echo "Ren'Py $V"; echo "$V" > work/renpy-version.txt
+          curl -fsSL -o sdk.tar.bz2 "https://www.renpy.org/dl/$V/renpy-$V-sdk.tar.bz2" && tar xjf sdk.tar.bz2
+          echo "SDK=$PWD/$(ls -d renpy-*-sdk | head -1)" >> "$GITHUB_ENV"
+      - name: Run it, click through, screenshot
+        env: { SECS: "${{ inputs.seconds }}" }
+        run: |
+          mkdir -p res/shots
+          Xvfb :9 -screen 0 1280x720x24 > /dev/null 2>&1 & sleep 2; export DISPLAY=:9 SDL_AUDIODRIVER=dummy
+          ( cd "$SDK" && timeout -s KILL $((SECS + 30)) ./renpy.sh "$GITHUB_WORKSPACE/work/proj" > "$GITHUB_WORKSPACE/res/stdout.txt" 2>&1 ) &
+          start=$(date +%s); n=0
+          while [ $(( $(date +%s) - start )) -lt "$SECS" ]; do
+            t=$(( $(date +%s) - start ))
+            if [ $((t % 10)) -lt 3 ]; then n=$((n+1)); timeout 8 import -window root "res/shots/$(printf %03d $t)s.png" 2>/dev/null || true; fi
+            [ "$t" -gt 25 ] && timeout 4 xdotool mousemove 640 600 click 1 2>/dev/null || true
+            sleep 3
+          done
+          pgrep -f renpy > /dev/null && echo "still running at the end: yes" | tee res/alive.txt || echo "still running at the end: NO" | tee res/alive.txt
+          pkill -9 -f renpy || true
+          for f in log.txt traceback.txt errors.txt; do [ -f "work/proj/$f" ] && cp "work/proj/$f" res/; done
+          cp work/*version.txt res/
+          (cd res/shots && montage -geometry 320x180+2+2 -tile 6x *.png ../sheet.jpg 2>/dev/null) || true
+          echo "screenshots: $(ls res/shots | wc -l); traceback: $([ -f res/traceback.txt ] && echo YES || echo no); errors: $([ -f res/errors.txt ] && echo YES || echo no)"
+      - name: Lock the results and push them to r-lab
+        if: always()
+        run: |
+          [ -d res ] || exit 0
+          bash ci/lock.sh lab res
+          git config user.name lab-bot && git config user.email lab-bot@users.noreply.github.com
+          mkdir -p /tmp/r && cp lab.enc lab.key.enc /tmp/r/
+          git checkout -q --orphan r-lab && git rm -rfq . && git clean -fdxq
+          cp /tmp/r/* . && git add -A && git commit -qm "lab ${{ github.run_id }} (locked)" && git push -qf origin HEAD:r-lab
