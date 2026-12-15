@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       renpy: { description: "Ren'Py version (blank = newest 7.x)", default: "" }
-      seconds: { description: "how long to run", default: "180" }
+      seconds: { description: "how long to run", default: "300" }
 permissions:
   contents: write
 concurrency:
@@ -50,7 +50,8 @@ jobs:
             if [ $((t % 10)) -lt 3 ]; then n=$((n+1)); timeout 8 import -window root "res/shots/$(printf %03d $t)s.png" 2>/dev/null || true; fi
             # Ren'Py's "Performance Warning" (software rendering): "Continue, don't show this warning again"
             [ "$t" -gt 6 ] && [ "$t" -lt 30 ] && timeout 4 xdotool mousemove 300 232 click 1 2>/dev/null || true
-            [ "$t" -ge 30 ] && timeout 4 xdotool mousemove 640 600 click 1 2>/dev/null || true
+            [ "$t" -ge 30 ] && [ "$t" -lt 45 ] && timeout 4 xdotool mousemove 640 288 click 1 2>/dev/null || true   # "I agree."
+            [ "$t" -ge 45 ] && timeout 4 xdotool mousemove 640 600 click 1 2>/dev/null || true
             sleep 3
           done
           pgrep -f renpy > /dev/null && echo "still running at the end: yes" | tee res/alive.txt || echo "still running at the end: NO" | tee res/alive.txt

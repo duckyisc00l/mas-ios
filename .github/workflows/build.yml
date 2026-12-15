@@ -6,7 +6,7 @@ name: build
 on:
   workflow_dispatch:
     inputs:
-      renpy: { description: "Ren'Py version (blank = newest 7.x)", default: "" }
+      renpy: { description: "Ren'Py version (MAS needs 6.99-compatible; 7.4.11 is the oldest with command-line iOS)", default: "7.4.11" }
       build: { description: "build number", default: "1" }
       sim: { description: "run it in the iPhone Simulator", type: boolean, default: true }
       sim_steps: { description: "steps file", default: "ci/steps.txt" }
