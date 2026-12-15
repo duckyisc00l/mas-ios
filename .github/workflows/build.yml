@@ -129,9 +129,12 @@ jobs:
       - name: Lock the IPA and publish only the locked copy
         run: |
           bash ci/lock.sh "MAS-build-${{ inputs.build }}" MAS.ipa && rm -f MAS.ipa
-          gh release create "build-${{ inputs.build }}" MAS-build-*.enc MAS-build-*.key.enc -R "${{ github.repository }}" --prerelease \
-            --notes "Locked build ${{ inputs.build }}. Not usable without the owner's key." || \
-          gh release upload "build-${{ inputs.build }}" MAS-build-*.enc MAS-build-*.key.enc -R "${{ github.repository }}" --clobber
+          gh release view "build-${{ inputs.build }}" -R "${{ github.repository }}" > /dev/null 2>&1 || \
+            gh release create "build-${{ inputs.build }}" -R "${{ github.repository }}" --prerelease --notes "Locked build ${{ inputs.build }}. Not usable without the owner's key."
+          sleep 5
+          for f in MAS-build-*.key.enc MAS-build-${{ inputs.build }}.enc; do
+            for try in 1 2 3; do gh release upload "build-${{ inputs.build }}" "$f" -R "${{ github.repository }}" --clobber && break; sleep 15; done
+          done
       - uses: actions/upload-artifact@v4
         if: hashFiles('simapp.enc') != ''
         with: { name: simapp-locked, path: simapp.enc, retention-days: 1 }

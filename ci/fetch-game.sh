@@ -20,7 +20,9 @@ echo "DDLC: $(du -sh "$out/proj/game" | cut -f1)"
 
 # Monika After Story: the release "Mod" zip (not the source zip)
 tag=$(gh api repos/Monika-After-Story/MonikaModDev/releases/latest --jq .tag_name)
-asset=$(gh api "repos/Monika-After-Story/MonikaModDev/releases/tags/$tag" --jq '.assets[].name' | grep -iE 'mod.*\.zip$' | grep -viE 'source|dix|spritepack' | head -1)
+names=$(gh api "repos/Monika-After-Story/MonikaModDev/releases/tags/$tag" --jq '.assets[].name')
+# the standard "-Mod.zip" (Dlx = deluxe extras); fall back to any mod zip
+asset=$(echo "$names" | grep -iE -- '-Mod\.zip$' | head -1); [ -n "$asset" ] || asset=$(echo "$names" | grep -iE 'mod.*\.zip$' | grep -viE 'source' | head -1)
 echo "MAS release: $tag ($asset)"
 gh release download "$tag" -R Monika-After-Story/MonikaModDev -p "$asset" -D "$out/dl"
 mkdir -p "$out/mas" && unzip -q "$out/dl/$asset" -d "$out/mas"
