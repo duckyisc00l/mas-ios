@@ -154,7 +154,7 @@ jobs:
       - name: Simulator run (output stays on this machine until locked)
         run: |
           printf '%s' "$DDLC_KEY" > k && openssl enc -d -aes-256-cbc -pbkdf2 -pass file:k -in simapp.enc -out app.zip && rm -f k simapp.enc
-          rc=0; ci/sim/run-zip.sh app.zip out/sim 90 "${{ inputs.sim_steps }}" > /dev/null 2>&1 || rc=$?
+          rc=0; ci/sim/run-zip.sh app.zip out/sim 60 "${{ inputs.sim_steps }}" > /dev/null 2>&1 || rc=$?
           rm -f app.zip; echo "simulator exit: $rc"; head -1 out/sim/sim.md 2>/dev/null | cut -c1-200
       - name: Lock the results -> branch r-sim
         if: always()
