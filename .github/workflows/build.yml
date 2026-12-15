@@ -108,6 +108,15 @@ jobs:
         run: |
           bash ci/fetch-game.sh work
           cp ios/game/*.rpy work/proj/game/
+          # The chat that delivers the IPA takes files up to 400 MB. MAS's four old-style MPEG-1 window masks are
+          # ~15 MB each; the same picture in H.264 (near-lossless CRF 16) is a fraction of that. Same file names:
+          # Ren'Py's movie player reads the format from the file, not the name.
+          sudo apt-get install -y -qq ffmpeg > /dev/null 2>&1 || true
+          for f in work/proj/game/mod_assets/window/*.mpg; do
+            [ -f "$f" ] || continue
+            ffmpeg -nostdin -loglevel error -i "$f" -map 0:v -c:v libx264 -crf 16 -preset veryfast -pix_fmt yuv420p -an -f mp4 "$f.tmp" && \
+              echo "$(basename "$f"): $(du -k "$f" | cut -f1) KB -> $(du -k "$f.tmp" | cut -f1) KB" && mv "$f.tmp" "$f"
+          done
           [ -d work/proj/characters ] || mkdir -p work/proj/characters
       - name: Drop the game into the shell -> IPA (+ Simulator app)
         run: |
@@ -119,6 +128,7 @@ jobs:
                   --set UIFileSharingEnabled=true --set LSSupportsOpeningDocumentsInPlace=true
                   --set CFBundleVersion='"${{ inputs.build }}"' "${ICON[@]}")
           python3 ci/fast/pack.py --shell "shell/$KEY.zip" --out MAS.ipa "${COMMON[@]}" | tail -3
+          echo "IPA size: $(( $(stat -c %s MAS.ipa) / 1048576 )) MiB (chat limit 400)"
           if [ "${{ inputs.sim }}" = true ] && ci/fast/shells.sh has "$KEY-sim.zip"; then
             ci/fast/shells.sh get "$KEY-sim.zip" shell
             python3 ci/fast/pack.py --shell "shell/$KEY-sim.zip" --out simapp/app.zip "${COMMON[@]}" > /dev/null
