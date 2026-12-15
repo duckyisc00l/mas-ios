@@ -108,14 +108,23 @@ jobs:
         run: |
           bash ci/fetch-game.sh work
           cp ios/game/*.rpy work/proj/game/
-          # The chat that delivers the IPA takes files up to 400 MB. MAS's four old-style MPEG-1 window masks are
-          # ~15 MB each; the same picture in H.264 (near-lossless CRF 16) is a fraction of that. Same file names:
-          # Ren'Py's movie player reads the format from the file, not the name.
+          # The chat that delivers the IPA takes files up to 400 MB, and the full game is ~450 MB. Shrink only the
+          # heaviest decorative files, keeping names (Ren'Py reads formats from the file, not the name):
+          #  - the window weather masks (MPEG-1 / H.264 videos) -> H.264 at CRF 20, only when that's smaller
+          #  - background music over 5 MB -> Ogg Vorbis quality 6 (~190 kbit/s), only when that's smaller
           sudo apt-get install -y -qq ffmpeg > /dev/null 2>&1 || true
-          for f in work/proj/game/mod_assets/window/*.mpg; do
-            [ -f "$f" ] || continue
-            ffmpeg -nostdin -loglevel error -i "$f" -map 0:v -c:v libx264 -crf 16 -preset veryfast -pix_fmt yuv420p -an -f mp4 "$f.tmp" && \
-              echo "$(basename "$f"): $(du -k "$f" | cut -f1) KB -> $(du -k "$f.tmp" | cut -f1) KB" && mv "$f.tmp" "$f"
+          shrink() {  # file, ffmpeg output args...
+            local f="$1"; shift
+            ffmpeg -nostdin -loglevel error -i "$f" "$@" "$f.tmp" || { rm -f "$f.tmp"; return; }
+            if [ "$(stat -c %s "$f.tmp")" -lt "$(stat -c %s "$f")" ]; then
+              echo "$(basename "$f"): $(du -k "$f" | cut -f1) KB -> $(du -k "$f.tmp" | cut -f1) KB"; mv "$f.tmp" "$f"
+            else rm -f "$f.tmp"; fi
+          }
+          for f in work/proj/game/mod_assets/window/*.mpg work/proj/game/mod_assets/window/*.mp4; do
+            [ -f "$f" ] && shrink "$f" -map 0:v -c:v libx264 -crf 20 -preset veryfast -pix_fmt yuv420p -an -f mp4
+          done
+          find work/proj/game/mod_assets/bgm -name '*.ogg' -size +5M | while IFS= read -r f; do
+            shrink "$f" -map 0:a -c:a libvorbis -q:a 6 -f ogg
           done
           [ -d work/proj/characters ] || mkdir -p work/proj/characters
       - name: Drop the game into the shell -> IPA (+ Simulator app)
