@@ -28,7 +28,9 @@ jobs:
         with: { ref: ddlc-locked, path: ddlc-locked }
       - name: Get DDLC + MAS (on the runner only)
         env: { DDLC_KEY: "${{ secrets.DDLC_KEY }}" }
-        run: bash ci/fetch-game.sh work
+        run: |
+          bash ci/fetch-game.sh work
+          cp ios/game/*.rpy work/proj/game/
       - name: Ren'Py SDK (newest 7.x = Python 2)
         run: |
           V="${{ inputs.renpy }}"
@@ -46,11 +48,13 @@ jobs:
           while [ $(( $(date +%s) - start )) -lt "$SECS" ]; do
             t=$(( $(date +%s) - start ))
             if [ $((t % 10)) -lt 3 ]; then n=$((n+1)); timeout 8 import -window root "res/shots/$(printf %03d $t)s.png" 2>/dev/null || true; fi
-            [ "$t" -gt 25 ] && timeout 4 xdotool mousemove 640 600 click 1 2>/dev/null || true
+            # Ren'Py's "Performance Warning" (software rendering): "Continue, don't show this warning again"
+            [ "$t" -gt 6 ] && [ "$t" -lt 30 ] && timeout 4 xdotool mousemove 300 232 click 1 2>/dev/null || true
+            [ "$t" -ge 30 ] && timeout 4 xdotool mousemove 640 600 click 1 2>/dev/null || true
             sleep 3
           done
           pgrep -f renpy > /dev/null && echo "still running at the end: yes" | tee res/alive.txt || echo "still running at the end: NO" | tee res/alive.txt
-          pkill -9 -f renpy || true
+          pkill -9 -f renpy || true; pkill -9 firefox || true
           for f in log.txt traceback.txt errors.txt; do [ -f "work/proj/$f" ] && cp "work/proj/$f" res/; done
           cp work/*version.txt res/
           (cd res/shots && montage -geometry 320x180+2+2 -tile 6x *.png ../sheet.jpg 2>/dev/null) || true
