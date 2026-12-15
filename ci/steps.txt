@@ -1,9 +1,11 @@
 # axe: v1.6.0
 # MAS is 1280x720 landscape, drawn turned on the portrait screen (game top at the screen right):
 #   screen x% = 1 - game y/720, screen y% = game x/1280
-tap 50% 50%
+# iOS "Allow notifications?" prompt on the first start: tap Allow
+tap 37% 58%
+wait 2
+tap 37% 58%
 wait 3
-tap 50% 50%
 wait 10
 shot 0-start
 # "I agree." / "Okay." (game 640,288), then dialogue (game 640,600)
