@@ -1,0 +1,160 @@
+name: build
+# Monika After Story for iPhone on the fast Ren'Py route: the Ren'Py engine app ("shell", no game inside) is
+# compiled once per Ren'Py version on a Mac and kept on the engine-shells release (Ren'Py is MIT-licensed);
+# each build drops DDLC + MAS + our iPhone extras into it on Linux.
+# THIS REPO IS PUBLIC: the IPA, the Simulator app and every test result are locked before they leave a job.
+on:
+  workflow_dispatch:
+    inputs:
+      renpy: { description: "Ren'Py version (blank = newest 7.x)", default: "" }
+      build: { description: "build number", default: "1" }
+      sim: { description: "run it in the iPhone Simulator", type: boolean, default: true }
+      sim_steps: { description: "steps file", default: "ci/steps.txt" }
+permissions:
+  contents: write
+concurrency:
+  group: build
+  cancel-in-progress: false
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      key: ${{ steps.v.outputs.key }}
+      have: ${{ steps.v.outputs.have }}
+      have_sim: ${{ steps.v.outputs.have_sim }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          V="${{ inputs.renpy }}"
+          [ -n "$V" ] || V=$(curl -sSL https://www.renpy.org/dl/ | grep -oE 'href="7\.[0-9]+\.[0-9]+/"' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1)
+          echo "version=$V" >> "$GITHUB_OUTPUT"; echo "key=renpy-$V" >> "$GITHUB_OUTPUT"
+          ci/fast/shells.sh has "renpy-$V.zip" && echo have=true >> "$GITHUB_OUTPUT" || echo have=false >> "$GITHUB_OUTPUT"
+          ci/fast/shells.sh has "renpy-$V-sim.zip" && echo have_sim=true >> "$GITHUB_OUTPUT" || echo have_sim=false >> "$GITHUB_OUTPUT"
+          echo "Ren'Py $V"
+  shell:
+    needs: find
+    if: needs.find.outputs.have != 'true' || (inputs.sim && needs.find.outputs.have_sim != 'true')
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    env:
+      V: ${{ needs.find.outputs.version }}
+      KEY: ${{ needs.find.outputs.key }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ren'Py SDK + renios
+        run: |
+          curl -fsSL -o sdk.tar.bz2 "https://www.renpy.org/dl/$V/renpy-$V-sdk.tar.bz2" && tar xjf sdk.tar.bz2
+          SDK=$(ls -d renpy-*-sdk | head -1)
+          curl -fsSL -o renios.zip "https://www.renpy.org/dl/$V/renpy-$V-renios.zip" && unzip -q renios.zip -d "$SDK"
+          echo "SDK=$PWD/$SDK" >> $GITHUB_ENV
+      - name: Blank project -> Xcode project (landscape, like the PC game)
+        run: |
+          mkdir -p blank/game && printf 'label start:\n    return\n' > blank/game/script.rpy
+          printf 'define config.name = "Monika After Story"\ndefine config.version = "1.0"\ndefine build.name = "MAS"\ndefine config.save_directory = "MAS-shell"\n' > blank/game/options.rpy
+          cd "$SDK" && ./renpy.sh launcher ios_create "$GITHUB_WORKSPACE/blank" "$GITHUB_WORKSPACE/xcode" 2>&1 | tail -10
+      - name: Link the Python library renios actually ships
+        run: |
+          have=$(ls xcode/prebuilt/release/ | grep -oE 'libpython[0-9.]+\.a' | head -1 | sed -E 's/^lib(.*)\.a$/\1/')
+          for f in $(grep -rlE --include='*.pbxproj' --include='*.xcconfig' 'python[0-9]\.[0-9]+' xcode | grep -v '/base/'); do
+            grep -oE 'python[0-9]\.[0-9]+' "$f" | sort -u | grep -vx "$have" | while read want; do sed -i '' "s/$want/$have/g" "$f"; done
+          done
+      - name: Phone shell
+        if: needs.find.outputs.have != 'true'
+        run: |
+          cd xcode; P=$(ls -d *.xcodeproj | head -1); S=$(xcodebuild -list -project "$P" | awk '/Schemes:/{getline; print; exit}' | xargs)
+          set -o pipefail
+          xcodebuild -project "$P" -scheme "$S" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES DEBUG_INFORMATION_FORMAT=dwarf COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | grep -E "error:|\*\* BUILD|Undefined" | tee /tmp/b.txt
+          grep -q "BUILD SUCCEEDED" /tmp/b.txt
+          APP=$(find build/Build/Products -name '*.app' -maxdepth 2 | head -1)
+          (cd "$(dirname "$APP")" && zip -qry "$GITHUB_WORKSPACE/$KEY.zip" "$(basename "$APP")")
+          cd "$GITHUB_WORKSPACE" && ci/fast/shells.sh put "$KEY.zip"
+      - name: Simulator shell (renios's debug libraries are the Simulator ones)
+        if: inputs.sim && needs.find.outputs.have_sim != 'true'
+        run: |
+          rm -rf xcode/prebuilt/release-phone; mv xcode/prebuilt/release xcode/prebuilt/release-phone && cp -R xcode/prebuilt/debug xcode/prebuilt/release
+          archs=$(lipo -archs xcode/prebuilt/debug/libSDL2.a); echo "Simulator libraries: $archs"
+          cd xcode; P=$(ls -d *.xcodeproj | head -1); S=$(xcodebuild -list -project "$P" | awk '/Schemes:/{getline; print; exit}' | xargs)
+          set -o pipefail
+          xcodebuild -project "$P" -scheme "$S" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild \
+            ARCHS="$archs" ONLY_ACTIVE_ARCH=NO EXCLUDED_ARCHS="" DEBUG_INFORMATION_FORMAT=dwarf COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | grep -E "error:|\*\* BUILD|Undefined" | tee /tmp/b.txt
+          grep -q "BUILD SUCCEEDED" /tmp/b.txt
+          APP=$(find simbuild/Build/Products -name '*.app' -maxdepth 2 | head -1)
+          (cd "$(dirname "$APP")" && zip -qry "$GITHUB_WORKSPACE/$KEY-sim.zip" "$(basename "$APP")")
+          cd "$GITHUB_WORKSPACE" && ci/fast/shells.sh put "$KEY-sim.zip"
+  pack:
+    needs: [find, shell]
+    if: always() && needs.find.result == 'success' && (needs.shell.result == 'success' || needs.shell.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      KEY: ${{ needs.find.outputs.key }}
+      DDLC_KEY: ${{ secrets.DDLC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: ddlc-locked, path: ddlc-locked }
+      - name: DDLC + MAS + iPhone extras (runner only)
+        run: |
+          bash ci/fetch-game.sh work
+          cp ios/game/*.rpy work/proj/game/
+          [ -d work/proj/characters ] || mkdir -p work/proj/characters
+      - name: Drop the game into the shell -> IPA (+ Simulator app)
+        run: |
+          pip install -q --break-system-packages pillow 2>&1 | tail -1
+          ci/fast/shells.sh get "$KEY.zip" shell
+          ICON=(); [ -f ios/icon.png ] && ICON=(--icon ios/icon.png)
+          COMMON=(--name "Monika After Story" --bundle-id com.duckyisc00l.monikaafterstory --version "$(cat work/mas-version.txt | tr -d v)"
+                  --rmtree base/game --put work/proj/game=base/game --put work/proj/characters=base/characters
+                  --set UIFileSharingEnabled=true --set LSSupportsOpeningDocumentsInPlace=true
+                  --set CFBundleVersion='"${{ inputs.build }}"' "${ICON[@]}")
+          python3 ci/fast/pack.py --shell "shell/$KEY.zip" --out MAS.ipa "${COMMON[@]}" | tail -3
+          if [ "${{ inputs.sim }}" = true ] && ci/fast/shells.sh has "$KEY-sim.zip"; then
+            ci/fast/shells.sh get "$KEY-sim.zip" shell
+            python3 ci/fast/pack.py --shell "shell/$KEY-sim.zip" --out simapp/app.zip "${COMMON[@]}" > /dev/null
+            # hand the Simulator app to the next job locked with the repo secret (artifacts are public here)
+            printf '%s' "$DDLC_KEY" > k && openssl enc -aes-256-cbc -pbkdf2 -salt -pass file:k -in simapp/app.zip -out simapp.enc && rm -f k simapp/app.zip
+          fi
+          rm -rf work
+      - name: Lock the IPA and publish only the locked copy
+        run: |
+          bash ci/lock.sh "MAS-build-${{ inputs.build }}" MAS.ipa && rm -f MAS.ipa
+          gh release create "build-${{ inputs.build }}" MAS-build-*.enc MAS-build-*.key.enc -R "${{ github.repository }}" --prerelease \
+            --notes "Locked build ${{ inputs.build }}. Not usable without the owner's key." || \
+          gh release upload "build-${{ inputs.build }}" MAS-build-*.enc MAS-build-*.key.enc -R "${{ github.repository }}" --clobber
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('simapp.enc') != ''
+        with: { name: simapp-locked, path: simapp.enc, retention-days: 1 }
+  sim:
+    needs: pack
+    if: always() && inputs.sim && needs.pack.result == 'success'
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    env:
+      SIM_AXE_VERSION: v1.6.0
+      DDLC_KEY: ${{ secrets.DDLC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: (SIM_PREP_BOOT=1 nohup ci/sim/prep.sh > /dev/null 2>&1 &)
+      - uses: actions/download-artifact@v4
+        with: { name: simapp-locked, path: . }
+      - name: Simulator run (output stays on this machine until locked)
+        run: |
+          printf '%s' "$DDLC_KEY" > k && openssl enc -d -aes-256-cbc -pbkdf2 -pass file:k -in simapp.enc -out app.zip && rm -f k simapp.enc
+          rc=0; ci/sim/run-zip.sh app.zip out/sim 90 "${{ inputs.sim_steps }}" > /dev/null 2>&1 || rc=$?
+          rm -f app.zip; echo "simulator exit: $rc"; head -1 out/sim/sim.md 2>/dev/null | cut -c1-200
+      - name: Lock the results -> branch r-sim
+        if: always()
+        run: |
+          [ -d out/sim ] || exit 0
+          bash ci/lock.sh sim out/sim
+          mkdir -p /tmp/r && cp sim.enc sim.key.enc /tmp/r/
+          git config user.name mas-bot && git config user.email mas-bot@users.noreply.github.com
+          git checkout -q --orphan r-sim && git rm -rfq . && git clean -fdxq
+          cp /tmp/r/* . && git add -A && git commit -qm "sim ${{ github.run_id }} (locked)" && git push -qf origin HEAD:r-sim

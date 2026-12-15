@@ -10,7 +10,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: lab
+  group: lab-${{ inputs.renpy }}
   cancel-in-progress: false
 env:
   GH_TOKEN: ${{ github.token }}
@@ -62,5 +62,5 @@ jobs:
           bash ci/lock.sh lab res
           git config user.name lab-bot && git config user.email lab-bot@users.noreply.github.com
           mkdir -p /tmp/r && cp lab.enc lab.key.enc /tmp/r/
-          git checkout -q --orphan r-lab && git rm -rfq . && git clean -fdxq
-          cp /tmp/r/* . && git add -A && git commit -qm "lab ${{ github.run_id }} (locked)" && git push -qf origin HEAD:r-lab
+          B=r-lab-$(cat res/renpy-version.txt 2>/dev/null || echo x); git checkout -q --orphan "$B" && git rm -rfq . && git clean -fdxq
+          cp /tmp/r/* . && git add -A && git commit -qm "lab ${{ github.run_id }} (locked)" && git push -qf origin "HEAD:$B"
